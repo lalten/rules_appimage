@@ -29,7 +29,7 @@ def _appimage_impl(ctx):
 
     runfile_info = collect_runfiles_info(ctx)
     manifest_file = ctx.actions.declare_file(ctx.attr.name + ".manifest.json")
-    ctx.actions.write(manifest_file, json.encode(runfile_info.manifest))
+    ctx.actions.write(manifest_file, runfile_info.manifest)
     apprun = make_apprun(ctx)
 
     runfiles_manifest = ctx.actions.declare_file(ctx.attr.name + ".runfiles_manifest.txt")
@@ -44,7 +44,7 @@ def _appimage_impl(ctx):
 
     ctx.actions.run(
         mnemonic = "AppImage",
-        inputs = depset(direct = [manifest_file, apprun, toolchain.appimage_runtime] + runfile_info.files),
+        inputs = depset(direct = [manifest_file, apprun, toolchain.appimage_runtime], transitive = [runfile_info.files]),
         executable = ctx.executable._mkappimage,
         arguments = [
             manifest_file.path,

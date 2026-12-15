@@ -75,14 +75,6 @@ def _final_file_path(ctx, f):
     """The final location that this file needs to exist at for the foo_binary target to properly execute."""
     return "/".join([_reference_dir(ctx), f.short_path])
 
-def _final_symlink_path(ctx, sl):
-    """The final location that this symlink needs to exist at for the foo_binary target to properly execute."""
-    return "/".join([_reference_dir(ctx), sl.path])
-
-def _final_root_symlink_path(ctx, sl):
-    """The final location that this root symlink needs to exist at for the foo_binary target to properly execute."""
-    return "/".join([_runfiles_dir(ctx), sl.path])
-
 def _default_runfiles(dep):
     return dep[DefaultInfo].default_runfiles.files
 
@@ -181,16 +173,13 @@ def collect_runfiles_info(ctx):
     deps = [ctx.attr.binary] + ctx.attr.data + ctx.attr.argv0_binaries.values()
     argv0_executables = [_argv0_executable(name, t) for name, t in ctx.attr.argv0_binaries.items()]
 
+    runfiles_dir = _runfiles_dir(ctx)
+    reference_prefix = runfiles_dir + "/" + ctx.workspace_name + "/"
+
     # Collect everything that needs to be in the appimage and deduplicate using depset.
-    runfiles_list = depset(ctx.files.data + argv0_executables, transitive = [_default_runfiles(d) for d in deps]).to_list()
-    file_map = {f.path: _final_file_path(ctx, f) for f in runfiles_list if not f.is_directory}
+    runfiles = depset(ctx.files.data + argv0_executables, transitive = [_default_runfiles(d) for d in deps])
     repo_mapping = ctx.attr.binary[DefaultInfo].files_to_run.repo_mapping_manifest
     merged_repo_mapping = _merge_repo_mappings(ctx, repo_mapping)
-
-    # Add the repo_mapping but not the runfiles_manifest. We generate our own MANIFEST file.
-    file_map.update({merged_repo_mapping.path: repo_mapping.short_path})
-
-    tree_artifacts_map = {f.path: _final_file_path(ctx, f) for f in runfiles_list if f.is_directory}
 
     # Handle empty_filenames. This is used for some __init__.py files.
     emptyfiles_list = depset(transitive = [_default_emptyfiles(d) for d in deps]).to_list()
@@ -198,16 +187,13 @@ def collect_runfiles_info(ctx):
 
     # Handle symlinks. See https://bazel.build/extending/rules#runfiles_symlinks
     symlinks_list = depset(transitive = [_default_symlinks(d) for d in deps]).to_list()
-    symlinks = {_final_symlink_path(ctx, sl): _final_file_path(ctx, sl.target_file) for sl in symlinks_list}
+    symlinks = {reference_prefix + sl.path: reference_prefix + sl.target_file.short_path for sl in symlinks_list}
 
     root_symlinks_list = depset(transitive = [_default_root_symlinks(d) for d in deps]).to_list()
-    symlinks.update({_final_root_symlink_path(ctx, sl): _final_file_path(ctx, sl.target_file) for sl in root_symlinks_list})
+    symlinks.update({runfiles_dir + "/" + sl.path: reference_prefix + sl.target_file.short_path for sl in root_symlinks_list})
 
     # Root symlink target files may not be in default_runfiles.files, must ensure they're in the file map.
     root_symlink_files = [sl.target_file for sl in root_symlinks_list]
-    for rslf in root_symlink_files:
-        file_map.setdefault(rslf.path, _final_file_path(ctx, rslf))
-
     symlinks.update({
         # Create a symlink from the entrypoint to where it will actually be put under runfiles.
         get_entrypoint(ctx): _final_file_path(ctx, ctx.executable.binary),
@@ -220,17 +206,46 @@ def collect_runfiles_info(ctx):
     })
 
     runfiles_manifest = ctx.attr.binary[DefaultInfo].files_to_run.runfiles_manifest
-    manifest = struct(
+    metadata = struct(
         empty_files = empty_files,
-        files = [struct(src = src, dst = dst) for src, dst in file_map.items()],
         files_to_run = {
             "repo_mapping_basename": repo_mapping.basename,
             "runfiles_manifest_short_path": runfiles_manifest.short_path,
         },
         symlinks = [struct(linkname = linkname, target = target) for linkname, target in symlinks.items()],
-        tree_artifacts = [struct(src = src, dst = dst) for src, dst in tree_artifacts_map.items()],
     )
+    manifest = ctx.actions.args()
+    manifest.set_param_file_format("multiline")
+    # Keep the shared depset intact until Bazel needs the manifest.
+    spec = struct(
+        runfiles = runfiles,
+        prefix = reference_prefix,
+        mapping_src = merged_repo_mapping.path,
+        mapping_dst = repo_mapping.short_path,
+        roots = root_symlink_files,
+        metadata = metadata,
+    )
+    manifest.add_all([spec], map_each = _encode_manifest, expand_directories = False)
     return struct(
-        files = runfiles_list + root_symlink_files + [merged_repo_mapping, runfiles_manifest],
+        files = depset(root_symlink_files + [merged_repo_mapping, runfiles_manifest], transitive = [runfiles]),
         manifest = manifest,
     )
+
+def _encode_manifest(spec):
+    files = {}
+    trees = {}
+    for f in spec.runfiles.to_list():
+        entries = trees if f.is_directory else files
+        entries[f.path] = spec.prefix + f.short_path
+
+    files[spec.mapping_src] = spec.mapping_dst
+    for f in spec.roots:
+        files.setdefault(f.path, spec.prefix + f.short_path)
+
+    return json.encode(struct(
+        empty_files = spec.metadata.empty_files,
+        files = [struct(src = src, dst = dst) for src, dst in files.items()],
+        files_to_run = spec.metadata.files_to_run,
+        symlinks = spec.metadata.symlinks,
+        tree_artifacts = [struct(src = src, dst = dst) for src, dst in trees.items()],
+    ))
