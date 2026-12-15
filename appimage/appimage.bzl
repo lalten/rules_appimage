@@ -29,7 +29,7 @@ def _appimage_impl(ctx):
 
     runfile_info = collect_runfiles_info(ctx)
     manifest_file = ctx.actions.declare_file(ctx.attr.name + ".manifest.json")
-    ctx.actions.write(manifest_file, json.encode_indent(runfile_info.manifest))
+    ctx.actions.write(manifest_file, json.encode(runfile_info.manifest))
     apprun = make_apprun(ctx)
 
     runfiles_manifest = ctx.actions.declare_file(ctx.attr.name + ".runfiles_manifest.txt")
