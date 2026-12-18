@@ -44,7 +44,7 @@ def _appimage_impl(ctx):
 
     ctx.actions.run(
         mnemonic = "AppImage",
-        inputs = depset(direct = [manifest_file, apprun, toolchain.appimage_runtime] + runfile_info.files),
+        inputs = depset(direct = [manifest_file, apprun, toolchain.appimage_runtime], transitive = [runfile_info.files]),
         executable = ctx.executable._mkappimage,
         arguments = [
             manifest_file.path,

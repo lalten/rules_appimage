@@ -174,10 +174,11 @@ def collect_runfiles_info(ctx):
     argv0_executables = [_argv0_executable(name, t) for name, t in ctx.attr.argv0_binaries.items()]
 
     runfiles_dir = _runfiles_dir(ctx)
-    reference_prefix = runfiles_dir + "/" + ctx.workspace_name + "/"
+    reference_prefix = _reference_dir(ctx) + "/"
 
     # Collect everything that needs to be in the appimage and deduplicate using depset.
-    runfiles_list = depset(ctx.files.data + argv0_executables, transitive = [_default_runfiles(d) for d in deps]).to_list()
+    runfiles = depset(ctx.files.data + argv0_executables, transitive = [_default_runfiles(d) for d in deps])
+    runfiles_list = runfiles.to_list()
     file_map = {f.path: reference_prefix + f.short_path for f in runfiles_list if not f.is_directory}
     repo_mapping = ctx.attr.binary[DefaultInfo].files_to_run.repo_mapping_manifest
     merged_repo_mapping = _merge_repo_mappings(ctx, repo_mapping)
@@ -226,6 +227,6 @@ def collect_runfiles_info(ctx):
         tree_artifacts = [struct(src = src, dst = dst) for src, dst in tree_artifacts_map.items()],
     )
     return struct(
-        files = runfiles_list + root_symlink_files + [merged_repo_mapping, runfiles_manifest],
+        files = depset(root_symlink_files + [merged_repo_mapping, runfiles_manifest], transitive = [runfiles]),
         manifest = manifest,
     )
