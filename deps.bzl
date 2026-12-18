@@ -134,9 +134,9 @@ def rules_appimage_development_deps():
     maybe(
         http_archive,
         name = "rules_cc",
-        sha256 = "283fa1cdaaf172337898749cf4b9b1ef5ea269da59540954e51fba0e7b8f277a",
-        strip_prefix = "rules_cc-0.2.17",
-        url = "https://github.com/bazelbuild/rules_cc/releases/download/0.2.17/rules_cc-0.2.17.tar.gz",
+        sha256 = "e1922c18da2a3b8514a45d9c086ed840468c93b8ff1449f25bb837006733729e",
+        strip_prefix = "rules_cc-0.2.31",
+        url = "https://github.com/bazelbuild/rules_cc/releases/download/0.2.31/rules_cc-0.2.31.tar.gz",
     )
     maybe(
         http_archive,
