@@ -8,4 +8,6 @@ bcr_test_module:
     build:
       platform: ${{ os }}
       bazel: ${{ bazel }}
+      # Don't let a failed BuildBuddy upload from .bazelrc fail the BCR build.
+      build_flags: [--bes_backend=]
       build_targets: [//...]
