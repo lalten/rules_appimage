@@ -103,9 +103,9 @@ def rules_appimage_development_deps():
     maybe(
         http_archive,
         name = "bazel_features",
-        sha256 = "0788cf12ae161091e328a9b2920b96d20b0116749ceb7e2ba2dd983be7a6c90a",
-        strip_prefix = "bazel_features-1.56.0",
-        url = "https://github.com/bazel-contrib/bazel_features/releases/download/v1.56.0/bazel_features-v1.56.0.tar.gz",
+        sha256 = "2e2fdac7059d6f365253f1fdb8651f1fb3de5a55a3e5b8ad2a1208e8bf35673f",
+        strip_prefix = "bazel_features-1.59.0",
+        url = "https://github.com/bazel-contrib/bazel_features/releases/download/v1.59.0/bazel_features-v1.59.0.tar.gz",
     )
 
     # jq.bzl is needed by bazel_lib
