@@ -121,9 +121,9 @@ def rules_appimage_development_deps():
     maybe(
         http_archive,
         name = "bazel_lib",
-        sha256 = "3d62bf30b95b71a566d9ebca50ee78d370b12522d244235b41166f65b142705d",
-        strip_prefix = "bazel-lib-3.2.2",
-        url = "https://github.com/bazel-contrib/bazel-lib/releases/download/v3.2.2/bazel-lib-v3.2.2.tar.gz",
+        sha256 = "1474e4de859880fd53de37805d7d9c928eb9b0361954ce2386b126ea3aeb683a",
+        strip_prefix = "bazel-lib-3.9.1",
+        url = "https://github.com/bazel-contrib/bazel-lib/releases/download/v3.9.1/bazel-lib-v3.9.1.tar.gz",
     )
     maybe(
         http_archive,
